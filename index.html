@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="纯前端零依赖跨境电商多 SKU 真实净利穿透核算、ACOS 广告异常熔断、库存断货预警与日报生成看板，支持 Amazon 3C (FBA) 与南康大件家具海外仓场景及自定义 CSV 本地分析。" />
+<meta property="og:title" content="跨境电商多 SKU 真实净利核算与广告 ACOS 风控预警看板" />
+<meta property="og:description" content="穿透头尾程物流、退货折损与站内 PPC 广告成本，一键识别伪爆款净亏 SKU 与广告空耗词，纯浏览器本地计算不上传企业数据。" />
+<meta property="og:type" content="website" />
+<title>跨境电商多 SKU 真实净利核算与广告 ACOS 风控预警看板</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --primary: #2563eb;
+    --primary-soft: #eff6ff;
+    --green: #059669;
+    --green-soft: #ecfdf5;
+    --red: #dc2626;
+    --red-soft: #fef2f2;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --purple: #7c3aed;
+    --purple-soft: #f5f3ff;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .num { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  /* Header */
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    background: #0f172a; color: #f8fafc;
+    padding: 14px 24px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-logo {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, #3b82f6, #10b981);
+    display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
+  }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: #94a3b8; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .btn {
+    border: 1px solid #334155; background: #1e293b; color: #e2e8f0;
+    padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { background: #334155; color: #fff; }
+  .btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  .btn.primary { background: #10b981; border-color: #10b981; color: #fff; }
+  .btn.primary:hover { background: #059669; }
+  .btn-light {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    padding: 6px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .btn-light:hover { background: var(--surface-2); border-color: #cbd5e1; }
+  .btn-light.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+  .container { max-width: 1460px; margin: 0 auto; padding: 18px 22px 48px; }
+
+  /* Upload bar */
+  .drop-bar {
+    background: var(--surface); border: 1.5px dashed #cbd5e1; border-radius: var(--radius);
+    padding: 10px 16px; margin-bottom: 16px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 13px; color: var(--text-muted); transition: all 0.15s ease;
+  }
+  .drop-bar.dragover { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+  .dataset-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--primary-soft); color: var(--primary);
+    padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12px;
+  }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px;
+  }
+  @media (max-width: 1200px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 680px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 16px; box-shadow: var(--shadow);
+  }
+  .kpi-label { font-size: 12px; color: var(--text-muted); font-weight: 600; display: flex; justify-content: space-between; }
+  .kpi-val { font-size: 22px; font-weight: 800; margin: 6px 0 4px; letter-spacing: -0.3px; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-muted); }
+  .kpi-val.pos { color: var(--green); }
+  .kpi-val.neg { color: var(--red); }
+  .kpi-val.warn { color: var(--amber); }
+
+  /* Controls */
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 16px;
+  }
+  .panel-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .panel-title { font-size: 14.5px; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px; }
+  .panel-desc { font-size: 12px; color: var(--text-muted); }
+
+  .slider-grid {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px;
+  }
+  @media (max-width: 1080px) { .slider-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .slider-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .slider-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+  .slider-top span:last-child { color: var(--primary); font-weight: 700; }
+  input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+  .slider-hint { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+
+  /* Charts 2-col */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 1024px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  /* Cost waterfall bar */
+  .stack-bar {
+    height: 28px; border-radius: 8px; overflow: hidden; display: flex; background: #e2e8f0; margin: 10px 0 14px;
+  }
+  .stack-seg { height: 100%; transition: width 0.25s ease; }
+  .cost-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; font-size: 12.5px; }
+  .cost-row { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #edf2f7; }
+  .dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 6px; }
+
+  /* Margin compare chart */
+  .compare-list { display: flex; flex-direction: column; gap: 9px; max-height: 290px; overflow-y: auto; padding-right: 4px; }
+  .cmp-row { display: grid; grid-template-columns: 165px 1fr 112px; align-items: center; gap: 10px; font-size: 12px; cursor: pointer; padding: 4px 6px; border-radius: 7px; }
+  .cmp-row:hover { background: var(--surface-2); }
+  .cmp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .cmp-bars { position: relative; height: 22px; background: #f1f5f9; border-radius: 6px; overflow: hidden; }
+  .cmp-zero { position: absolute; top: 0; bottom: 0; width: 1.5px; background: #64748b; z-index: 2; }
+  .cmp-bar-gross { position: absolute; top: 2px; height: 8px; border-radius: 3px; background: #93c5fd; }
+  .cmp-bar-net { position: absolute; bottom: 2px; height: 8px; border-radius: 3px; }
+  .cmp-nums { text-align: right; font-size: 11.5px; line-height: 1.25; }
+
+  /* Alert strip */
+  .alert-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1024px) { .alert-grid { grid-template-columns: 1fr; } }
+  .alert-card {
+    border: 1px solid var(--border); border-left: 4px solid var(--red);
+    border-radius: 10px; padding: 12px 14px; background: var(--surface-2); cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .alert-card:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+  .alert-card.warn { border-left-color: var(--amber); }
+  .alert-card.purple { border-left-color: var(--purple); }
+  .alert-title { font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
+  .alert-body { font-size: 12px; color: #334155; margin-top: 6px; }
+  .alert-term {
+    margin-top: 6px; font-size: 11.5px; background: #fff; border: 1px solid var(--border);
+    padding: 4px 8px; border-radius: 6px; color: var(--red); font-weight: 600;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap;
+  }
+  .b-red { background: var(--red-soft); color: var(--red); }
+  .b-amber { background: var(--amber-soft); color: var(--amber); }
+  .b-purple { background: var(--purple-soft); color: var(--purple); }
+  .b-green { background: var(--green-soft); color: var(--green); }
+  .b-blue { background: var(--primary-soft); color: var(--primary); }
+
+  /* Table */
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
+  .search-input {
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 11px; font-size: 12.5px; width: 220px;
+  }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; }
+  thead th {
+    background: #f8fafc; color: #475569; font-weight: 700; text-align: right;
+    padding: 10px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none;
+  }
+  thead th:first-child, thead th:nth-child(2), thead th:last-child { text-align: left; }
+  thead th:hover { color: var(--primary); }
+  tbody td { padding: 10px 10px; border-bottom: 1px solid #f1f5f9; text-align: right; white-space: nowrap; }
+  tbody td:first-child, tbody td:nth-child(2), tbody td:last-child { text-align: left; }
+  tbody tr { cursor: pointer; transition: background 0.1s ease; }
+  tbody tr:hover { background: #f8fafc; }
+  tbody tr.row-danger { background: #fff5f5; }
+  tbody tr.row-danger:hover { background: #fee2e2; }
+  .sku-sub { display: block; font-size: 11px; color: var(--text-muted); font-weight: 400; max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 60;
+    display: none; align-items: center; justify-content: center; padding: 18px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 14px; width: 100%; max-width: 720px; max-height: 90vh;
+    overflow-y: auto; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28); padding: 20px 24px;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 14px; }
+  .modal-close { border: none; background: #f1f5f9; width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+  .detail-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 640px) { .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .detail-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; }
+  .detail-box small { display: block; font-size: 11px; color: var(--text-muted); }
+  .detail-box strong { font-size: 16px; }
+  .rx-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px 14px; margin-top: 12px; }
+  .rx-box h4 { margin: 0 0 8px; font-size: 13px; }
+  .rx-box ul { margin: 0; padding-left: 18px; font-size: 12.5px; color: #334155; }
+  .rx-box li { margin-bottom: 5px; }
+  textarea.report-box {
+    width: 100%; min-height: 330px; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px; line-height: 1.55; background: #0f172a; color: #e2e8f0;
+  }
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 90;
+    background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; font-weight: 600; box-shadow: 0 10px 25px rgba(0,0,0,0.22);
+    opacity: 0; transform: translateY(8px); transition: all 0.2s ease; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Footer & Formula Modal */
+  .demo-footer {
+    max-width: 1460px; margin: 0 auto 32px; padding: 14px 22px 0;
+    border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    font-size: 12px; color: var(--text-muted);
+  }
+  .demo-footer strong { color: #334155; }
+  .formula-list { display: flex; flex-direction: column; gap: 10px; }
+  .formula-item {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  }
+  .formula-item h4 { margin: 0 0 4px; font-size: 13px; color: var(--text); }
+  .formula-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px;
+    padding: 5px 8px; color: #0f172a; margin-bottom: 4px;
+  }
+  .formula-note { font-size: 11.5px; color: var(--text-muted); }
+  .privacy-pill {
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+    background: var(--green-soft); border: 1px solid #a7f3d0; color: #065f46; font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo">BI</div>
+    <div>
+      <h1>跨境电商 SKU 真实净利穿透 &amp; ACOS 风控预警看板</h1>
+      <p>实时穿透头尾程/退货折损/PPC 广告真实盈利 · 自动熔断伪爆款、空耗广告词与断货风险</p>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn active" id="btnPreset3C" onclick="loadPreset('amazon3c')">Amazon US 3C (FBA)</button>
+    <button class="btn" id="btnPresetFur" onclick="loadPreset('nankang')">赣州南康家具 (海外仓卡派)</button>
+    <button class="btn" onclick="document.getElementById('csvFileInput').click()">上传 CSV</button>
+    <button class="btn" onclick="openFormulaModal()">指标口径</button>
+    <button class="btn" onclick="downloadTemplateCSV()">下载模板</button>
+    <button class="btn" onclick="exportDiagnosisCSV()">导出预警表</button>
+    <button class="btn primary" onclick="openDailyReport()">生成飞书/企微日报</button>
+    <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="handleFileUpload(event)" />
+  </div>
+</header>
+
+<main class="container">
+  <div class="drop-bar" id="dropZone">
+    <div>
+      当前数据集：<span class="dataset-tag" id="datasetBadge">Amazon US 3C 配件 (FBA · 30天)</span>
+      <span style="margin-left:8px;">支持直接拖拽任意标准订单/广告 CSV 文件至此区域实时分析</span>
+    </div>
+    <div id="skuSummaryMeta" class="num" style="font-weight:600;color:#334155;"></div>
+  </div>
+
+  <!-- KPI Row -->
+  <section class="kpi-grid" id="kpiGrid"></section>
+
+  <!-- Threshold Controls -->
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">风控熔断阈值控制器（实时联动重算）</h2>
+        <span class="panel-desc">模拟不同品类/阶段容忍度 · 拖动滑块立刻刷新熔断清单与可止损空间</span>
+      </div>
+      <button class="btn-light" onclick="resetRules()">重置默认</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-item">
+        <div class="slider-top"><span>目标净利率底线</span><span class="num" id="valMinMargin">5%</span></div>
+        <input type="range" id="rngMinMargin" min="0" max="20" step="1" value="5" oninput="onRuleChange()" />
+        <div class="slider-hint">&lt; 0% 红色伪爆款净亏；&lt; 底线黄色预警</div>
+      </div>
+      <div class="slider-item">
+        <div class="slider-top"><span>广告 ACOS 熔断线</span><span class="num" id="valMaxAcos">35%</span></div>
+        <input type="range" id="rngMaxAcos" min="15" max="60" step="1" value="35" oninput="onRuleChange()" />
+        <div class="slider-hint">超出即标红并提示降竞价/否词</div>
+      </div>
+      <div class="slider-item">
+        <div class="slider-top"><span>断货安全天数 (DOS)</span><span class="num" id="valMinDos">15 天</span></div>
+        <input type="range" id="rngMinDos" min="7" max="45" step="1" value="15" oninput="onRuleChange()" />
+        <div class="slider-hint">大件海运建议调高至 25–35 天</div>
+      </div>
+      <div class="slider-item">
+        <div class="slider-top"><span>退货质量红线</span><span class="num" id="valMaxRet">10%</span></div>
+        <input type="range" id="rngMaxRet" min="4" max="20" step="1" value="10" oninput="onRuleChange()" />
+        <div class="slider-hint">高于红线触发差评/包装破损排查</div>
+      </div>
+      <div class="slider-item">
+        <div class="slider-top"><span>退货可二次销售率</span><span class="num" id="valResale">20%</span></div>
+        <input type="range" id="rngResale" min="0" max="80" step="5" value="20" oninput="onRuleChange()" />
+        <div class="slider-hint">大件家具常 &lt; 20%，标品 3C 约 30–50%</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Visual Charts -->
+  <section class="grid-2">
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-head">
+        <h2 class="panel-title">全店 GMV 成本结构穿透拆解</h2>
+        <span class="panel-desc">看清每一美元营收如何被成本吞噬</span>
+      </div>
+      <div class="stack-bar" id="costStackBar"></div>
+      <div class="cost-list" id="costList"></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:0">
+      <div class="panel-head">
+        <h2 class="panel-title">前端纸面毛利率 vs 穿透真实净利率（揪出伪爆款）</h2>
+        <span class="panel-desc"><span class="dot" style="background:#93c5fd"></span>纸面毛利 <span class="dot" style="background:#059669;margin-left:6px"></span>真实正净利 <span class="dot" style="background:#dc2626;margin-left:6px"></span>真实净亏</span>
+      </div>
+      <div class="compare-list" id="marginCompareChart"></div>
+    </div>
+  </section>
+
+  <!-- Urgent Alerts -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2 class="panel-title">高优风控熔断处置榜（点击卡片看单品财务处方）</h2>
+      <span class="panel-desc" id="alertHeadline"></span>
+    </div>
+    <div class="alert-grid" id="urgentAlerts"></div>
+  </section>
+
+  <!-- Full SKU Table -->
+  <section class="panel">
+    <div class="toolbar">
+      <div class="filter-group" id="filterBtns">
+        <button class="btn-light active" data-filter="all" onclick="setFilter('all')">全部 SKU</button>
+        <button class="btn-light" data-filter="loss" onclick="setFilter('loss')">🔴 伪爆款净亏</button>
+        <button class="btn-light" data-filter="acos" onclick="setFilter('acos')">🟠 ACOS / 空耗熔断</button>
+        <button class="btn-light" data-filter="dos" onclick="setFilter('dos')">🟡 断货倒计时</button>
+        <button class="btn-light" data-filter="ret" onclick="setFilter('ret')">🟣 高退货红线</button>
+        <button class="btn-light" data-filter="healthy" onclick="setFilter('healthy')">🟢 健康现金牛</button>
+      </div>
+      <input type="text" class="search-input" id="searchInput" placeholder="搜索 SKU / 品名 / 废词..." oninput="renderTable()" />
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('sku')">SKU / 品名</th>
+            <th onclick="sortBy('riskScore')">风控状态</th>
+            <th onclick="sortBy('gmv')">30天 GMV</th>
+            <th onclick="sortBy('units_sold')">销量</th>
+            <th onclick="sortBy('grossMargin')">前端毛利率</th>
+            <th onclick="sortBy('netProfit')">真实净利润</th>
+            <th onclick="sortBy('netMargin')">真实净利率</th>
+            <th onclick="sortBy('acos')">ACOS</th>
+            <th onclick="sortBy('tacos')">TACOS</th>
+            <th onclick="sortBy('return_rate')">退货率</th>
+            <th onclick="sortBy('dos')">可售天数</th>
+            <th>首要止损建议</th>
+          </tr>
+        </thead>
+        <tbody id="skuTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="demo-footer">
+  <div><strong>Demo ① · 跨境电商 SKU 真实净利穿透 &amp; ACOS 风控预警看板</strong>（零依赖单文件 · 支持 URL 参数 <code>?preset=amazon3c</code> / <code>?preset=nankang</code> 直达）</div>
+  <div>🔒 纯前端本地计算：拖入的任意脱敏 CSV 仅在当前浏览器内存中解析，绝不上传至任何服务器</div>
+</footer>
+
+<!-- Formula Modal -->
+<div class="modal-backdrop" id="formulaModal" onclick="if(event.target===this) closeModal('formulaModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 style="margin:0;font-size:16px">核心财务与风控指标口径说明</h3>
+        <div style="font-size:12px;color:#64748b;margin-top:3px">所有公式实时联动上方阈值滑块重算 · 可直接用于团队核算口径对齐</div>
+      </div>
+      <button class="modal-close" onclick="closeModal('formulaModal')">×</button>
+    </div>
+    <div class="formula-list">
+      <div class="formula-item">
+        <h4>1. 有效净销售额（Net Sales）</h4>
+        <div class="formula-code">Net Sales = GMV × (1 - 退货率)，其中 GMV = 售价 × 总销量</div>
+        <div class="formula-note">扣除因退货退款直接冲减的营业额，避免虚增营收。</div>
+      </div>
+      <div class="formula-item">
+        <h4>2. 穿透真实净利润（Net Profit）</h4>
+        <div class="formula-code">Net Profit = Net Sales - 有效采购成本 - 头程 - 尾程 - 平台佣金 - 退货处理费 - 仓储费 - 站内 PPC 广告费</div>
+        <div class="formula-note">有效采购成本 = 总销量 × (1 - 退货率 × 可二次销售率) × 单件采购价；头尾程运费发出即沉没，退货不退。</div>
+      </div>
+      <div class="formula-item">
+        <h4>3. 前端纸面毛利 vs 真实净利</h4>
+        <div class="formula-code">纸面毛利率 = (售价 - 采购 - 头程 - 尾程 - 佣金) / 售价 ｜ 真实净利率 = Net Profit / GMV</div>
+        <div class="formula-note">对比两者差值，快速揪出“纸面赚钱、扣完退货与广告实际倒贴”的伪爆款 SKU。</div>
+      </div>
+      <div class="formula-item">
+        <h4>4. 广告效率指标（ACOS / TACOS）</h4>
+        <div class="formula-code">ACOS = 广告花费 / 广告销售额 ｜ TACOS = 广告花费 / 总 GMV</div>
+        <div class="formula-note">当广告花费 ≥ $100 且广告出单 = 0 时，直接标记为「广告零转化黑洞」。</div>
+      </div>
+      <div class="formula-item">
+        <h4>5. 预计可售天数（DOS · 断货熔断）</h4>
+        <div class="formula-code">DOS = 当前可用库存 / (周期销量 / 周期天数)</div>
+        <div class="formula-note">大件海外仓/海运补货周期长，建议将安全线调至 25–35 天以提前控流速防断货掉权。</div>
+      </div>
+    </div>
+    <div class="privacy-pill">
+      <strong>数据隐私承诺：</strong>本看板为 100% 纯前端单文件应用，无后端接口与埋点上报。您上传的任意 CSV 文件仅在当前浏览器内存中读取与导出，关闭页面即销毁，可放心用于企业脱敏报表测算。
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+      <button class="btn-light" onclick="closeModal('formulaModal')">知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- SKU Detail Modal -->
+<div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeModal('detailModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 id="dTitle" style="margin:0;font-size:16px"></h3>
+        <div id="dSub" style="font-size:12px;color:#64748b;margin-top:3px"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal('detailModal')">×</button>
+    </div>
+    <div class="detail-grid" id="dMetrics"></div>
+    <div class="panel-title" style="font-size:13px;margin:8px 0 6px">单品 30 天财务穿透明细（USD）</div>
+    <div class="cost-list" id="dBreakdown"></div>
+    <div class="rx-box">
+      <h4>可执行运营风控处方</h4>
+      <ul id="dActions"></ul>
+    </div>
+  </div>
+</div>
+
+<!-- Daily Report Modal -->
+<div class="modal-backdrop" id="reportModal" onclick="if(event.target===this) closeModal('reportModal')">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 style="margin:0;font-size:16px">飞书 / 企微每日运营风控预警日报</h3>
+        <div style="font-size:12px;color:#64748b;margin-top:3px">可直接复制粘贴至运营群或接入 Webhook 自动定时推送</div>
+      </div>
+      <button class="modal-close" onclick="closeModal('reportModal')">×</button>
+    </div>
+    <textarea class="report-box" id="reportText" readonly></textarea>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px">
+      <button class="btn-light" onclick="closeModal('reportModal')">关闭</button>
+      <button class="btn primary" onclick="copyReport()">一键复制日报文本</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const PRESETS = {
+  amazon3c: {
+    label: "Amazon US 3C 配件 (FBA · 30天)",
+    defaultDos: 15,
+    defaultResale: 35,
+    csv: `sku,product_name,category,marketplace,period_days,selling_price,units_sold,unit_cogs,first_mile_cost,last_mile_cost,commission_rate,storage_fee,return_rate,return_handling_fee,ad_spend,ad_sales,ad_clicks,ad_orders,inventory_qty,top_wasted_term
+AMZ-3C-001,GaN 65W 氮化镓快充头 (US),3C配件,Amazon US (FBA),30,29.99,820,6.80,1.45,4.15,0.15,185,0.045,2.50,3120,11850,3420,395,940,fast charger iphone 11 cheap
+AMZ-3C-002,MagSafe 磁吸车载无线支架,3C配件,Amazon US (FBA),30,24.99,1150,5.60,1.20,4.35,0.15,240,0.148,3.20,7650,15200,7980,608,680,car phone mount dashboard universal
+AMZ-3C-003,USB-C 8合1 铝合金属拓展坞,3C配件,Amazon US (FBA),30,39.99,430,11.20,1.65,4.55,0.15,130,0.062,3.00,1980,8600,1850,215,145,macbook air dock free
+AMZ-3C-004,主动降噪蓝牙耳机 Pro,音频数码,Amazon US (FBA),30,45.99,610,12.50,1.80,4.75,0.15,210,0.185,4.10,6420,12950,5640,282,810,airpods pro replacement ear
+AMZ-3C-005,2米尼龙编织 100W 快充线 (2条装),3C配件,Amazon US (FBA),30,13.99,1420,2.35,0.75,3.45,0.15,195,0.032,1.80,2150,9100,2910,650,420,usb c cable 10ft bulk
+AMZ-3C-006,折叠桌面铝合金平板支架,办公数码,Amazon US (FBA),30,22.99,310,4.90,1.60,4.85,0.15,115,0.041,2.20,890,4250,980,185,590,tablet holder bed gooseneck
+AMZ-3C-007,迷你便携磁吸充电宝 5000mAh,移动电源,Amazon US (FBA),30,32.99,520,8.90,2.40,4.95,0.15,170,0.118,3.80,3840,7920,3910,240,180,anker magsafe battery pack
+AMZ-3C-008,机械键盘防尘亚克力盖 (测试新品),办公数码,Amazon US (FBA),30,19.99,45,4.20,1.55,4.65,0.15,65,0.022,2.00,485,0,512,0,380,gaming mechanical keyboard rgb
+AMZ-3C-009,双口 45W 车充带电压数显,车载数码,Amazon US (FBA),30,18.99,690,3.60,0.95,3.85,0.15,140,0.038,2.10,1480,6920,2040,364,210,cigarette lighter splitter 12v
+AMZ-3C-010,笔记本电脑内胆防水包 14寸,电脑配件,Amazon US (FBA),30,21.99,490,4.80,1.50,4.55,0.15,160,0.055,2.40,1620,6180,1960,281,760,laptop backpack waterproof 17 inch`
+  },
+  nankang: {
+    label: "赣州南康实木家具 (Wayfair / Amazon 海外仓卡派 · 30天)",
+    defaultDos: 25,
+    defaultResale: 15,
+    csv: `sku,product_name,category,marketplace,period_days,selling_price,units_sold,unit_cogs,first_mile_cost,last_mile_cost,commission_rate,storage_fee,return_rate,return_handling_fee,ad_spend,ad_sales,ad_clicks,ad_orders,inventory_qty,top_wasted_term
+NK-FUR-101,北美黑胡桃实木餐桌 1.6m (海外仓),实木餐桌,Amazon US (海外仓卡派),30,489.00,92,138.00,48.00,82.00,0.15,620,0.065,45.00,4150,18900,3210,39,42,modern glass dining table cheap
+NK-FUR-102,橡木储物双人床架 Queen Size,实木床架,Wayfair / Amazon大件,30,369.00,135,105.00,42.00,76.00,0.15,880,0.156,58.00,8920,19400,6850,53,165,king size bed frame with mattress
+NK-FUR-103,中古风实木藤编餐椅 (2把装),实木餐椅,Amazon US (海外仓),30,219.00,168,54.00,22.00,38.00,0.15,490,0.048,24.00,3280,14850,2890,68,52,rattan patio chair outdoor set
+NK-FUR-104,极简实木电视柜 1.8m (胡桃色),客厅家具,Wayfair US (海外仓),30,329.00,104,88.00,36.00,64.00,0.15,540,0.132,48.00,5640,12600,4420,38,118,tv stand 85 inch fireplace
+NK-FUR-105,全实木床头柜带双抽屉 (2只装),卧室小件,Amazon US (FBA/海外仓),30,179.00,210,39.00,18.00,29.00,0.15,410,0.036,18.00,3420,16500,3180,92,88,nightstand set of 2 with led
+NK-FUR-106,实木多层落地书架 5层,书房家具,Amazon US (海外仓),30,149.00,185,31.00,15.00,27.00,0.15,360,0.054,16.00,2480,11200,2410,75,260,metal garage shelving heavy duty
+NK-FUR-107,意式科技布三人沙发 (大件卡派),客厅沙发,Wayfair US (海外仓卡派),30,659.00,48,182.00,78.00,135.00,0.15,790,0.175,85.00,4680,9850,3560,15,64,sectional sofa l shape sleeper
+NK-FUR-108,实木玄关窄边桌 1.2m (测款新品),客厅小件,Amazon US (海外仓),30,159.00,14,38.00,16.00,28.00,0.15,190,0.000,18.00,610,0,540,0,75,entryway bench with shoe storage
+NK-FUR-109,北欧原木可伸缩书桌 1.4m,办公家具,Amazon US (海外仓),30,269.00,118,68.00,28.00,49.00,0.15,430,0.042,28.00,2890,13400,2560,50,36,standing desk electric gaming
+NK-FUR-110,实木换鞋凳带软包坐垫,入户小件,TikTok Shop / Amazon,30,119.00,245,24.00,12.00,21.00,0.15,310,0.039,14.00,2640,12900,3050,108,290,wooden step stool kitchen`
+  }
+};
+
+let rawRows = [];
+let computed = [];
+let currentFilter = "all";
+let currentSort = { key: "riskScore", dir: -1 };
+let activePresetKey = "amazon3c";
+let currentDatasetLabel = PRESETS.amazon3c.label;
+
+function escHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (lines.length < 2) return [];
+  const headers = splitCSVLine(lines[0]).map(h => h.trim());
+  const numCols = new Set([
+    "period_days","selling_price","units_sold","unit_cogs","first_mile_cost","last_mile_cost",
+    "commission_rate","storage_fee","return_rate","return_handling_fee","ad_spend","ad_sales",
+    "ad_clicks","ad_orders","inventory_qty"
+  ]);
+  const out = [];
+  for (let i = 1; i < lines.length; i++) {
+    const vals = splitCSVLine(lines[i]);
+    if (vals.length < 5) continue;
+    const obj = {};
+    headers.forEach((h, idx) => {
+      const v = (vals[idx] ?? "").trim();
+      obj[h] = numCols.has(h) ? (parseFloat(v) || 0) : v;
+    });
+    if (!obj.period_days || obj.period_days <= 0) obj.period_days = 30;
+    out.push(obj);
+  }
+  return out;
+}
+
+function splitCSVLine(line) {
+  const res = [];
+  let cur = "", inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === ',' && !inQuotes) {
+      res.push(cur); cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  res.push(cur);
+  return res;
+}
+
+function getRules() {
+  return {
+    minMargin: Number(document.getElementById("rngMinMargin").value) / 100,
+    maxAcos: Number(document.getElementById("rngMaxAcos").value) / 100,
+    minDos: Number(document.getElementById("rngMinDos").value),
+    maxRet: Number(document.getElementById("rngMaxRet").value) / 100,
+    resaleRate: Number(document.getElementById("rngResale").value) / 100
+  };
+}
+
+function computeAll() {
+  const r = getRules();
+  document.getElementById("valMinMargin").textContent = Math.round(r.minMargin * 100) + "%";
+  document.getElementById("valMaxAcos").textContent = Math.round(r.maxAcos * 100) + "%";
+  document.getElementById("valMinDos").textContent = r.minDos + " 天";
+  document.getElementById("valMaxRet").textContent = Math.round(r.maxRet * 100) + "%";
+  document.getElementById("valResale").textContent = Math.round(r.resaleRate * 100) + "%";
+
+  computed = rawRows.map(item => {
+    const gmv = item.selling_price * item.units_sold;
+    const returnUnits = item.units_sold * item.return_rate;
+    const netSales = gmv * (1 - item.return_rate);
+    const refundRevLoss = gmv - netSales;
+    const effectiveCogs = item.units_sold * (1 - item.return_rate * r.resaleRate) * item.unit_cogs;
+    const firstMile = item.units_sold * item.first_mile_cost;
+    const lastMile = item.units_sold * item.last_mile_cost;
+    const commission = netSales * item.commission_rate;
+    const returnHandling = returnUnits * item.return_handling_fee;
+    const storage = item.storage_fee;
+    const adSpend = item.ad_spend;
+
+    const netProfit = netSales - effectiveCogs - firstMile - lastMile - commission - returnHandling - storage - adSpend;
+    const netMargin = gmv > 0 ? netProfit / gmv : 0;
+
+    // 传统前端纸面毛利率（忽略退货折损、仓储与站内PPC广告）
+    const unitGross = item.selling_price - item.unit_cogs - item.first_mile_cost - item.last_mile_cost - item.selling_price * item.commission_rate;
+    const grossMargin = item.selling_price > 0 ? unitGross / item.selling_price : 0;
+    const breakevenAcos = Math.max(0, grossMargin - item.return_rate * 0.65);
+
+    const isZeroConvAd = adSpend >= 100 && item.ad_orders === 0;
+    const acos = item.ad_sales > 0 ? adSpend / item.ad_sales : (adSpend > 0 ? 9.99 : 0);
+    const tacos = gmv > 0 ? adSpend / gmv : 0;
+    const cvr = item.ad_clicks > 0 ? item.ad_orders / item.ad_clicks : 0;
+    const dailyUnits = item.units_sold / item.period_days;
+    const dos = dailyUnits > 0 ? item.inventory_qty / dailyUnits : 999;
+
+    const flags = [];
+    let riskScore = 0;
+    const actions = [];
+
+    if (netProfit < 0) {
+      flags.push({ type: "loss", label: "伪爆款净亏", cls: "b-red" });
+      riskScore += 50 + Math.min(30, Math.abs(netProfit) / 200);
+      actions.push(`真实净利率 ${(netMargin*100).toFixed(1)}%（纸面毛利却高达 ${(grossMargin*100).toFixed(1)}%），每单实际倒贴 $${Math.abs(netProfit / Math.max(1, item.units_sold)).toFixed(2)}，立刻压降广告或提价止血。`);
+    } else if (netMargin < r.minMargin) {
+      flags.push({ type: "low_margin", label: "低净利预警", cls: "b-amber" });
+      riskScore += 20;
+      actions.push(`净利率 ${(netMargin*100).toFixed(1)}% 低于 ${(r.minMargin*100).toFixed(0)}% 底线，需优化头尾程打包体积或削减低效广告组。`);
+    }
+
+    if (isZeroConvAd) {
+      flags.push({ type: "acos", label: "广告零转化黑洞", cls: "b-red" });
+      riskScore += 42;
+      actions.push(`广告已烧 $${adSpend.toFixed(0)}（${item.ad_clicks} 次点击）却 0 出单！立刻暂停宽泛匹配并精准否定废词「${item.top_wasted_term}」，检查主图与价格竞争力。`);
+    } else if (acos > r.maxAcos) {
+      flags.push({ type: "acos", label: "ACOS 熔断", cls: "b-amber" });
+      riskScore += 32 + Math.min(20, (acos - r.maxAcos) * 50);
+      const cutPct = Math.min(35, Math.max(15, Math.round((acos - r.maxAcos) * 100)));
+      actions.push(`ACOS ${(acos*100).toFixed(1)}% 突破 ${(r.maxAcos*100).toFixed(0)}% 熔断线（盈亏平衡 ACOS 约 ${(breakevenAcos*100).toFixed(1)}%），建议立刻降竞价 ${cutPct}% 并否定长尾无效词「${item.top_wasted_term}」。`);
+    }
+
+    if (dos < r.minDos) {
+      flags.push({ type: "dos", label: `断货 ${Math.round(dos)}天`, cls: "b-amber" });
+      riskScore += 26 + (r.minDos - dos);
+      actions.push(`当前可用库存仅够售 ${dos.toFixed(1)} 天（安全线 ${r.minDos} 天），立刻确认在途补货批次，并适度提价 5%–8% 或缩减广告预算控流速防断货掉权。`);
+    }
+
+    if (item.return_rate > r.maxRet) {
+      flags.push({ type: "ret", label: "高退货红线", cls: "b-purple" });
+      riskScore += 28;
+      actions.push(`退货率 ${(item.return_rate*100).toFixed(1)}% 突破 ${(r.maxRet*100).toFixed(0)}% 红线（30天退货直接吞噬约 $${(refundRevLoss + returnHandling).toFixed(0)}），立刻用 AI 聚类近 30 天 1–3 星差评，排查尺寸偏差或物流破损包装。`);
+    }
+
+    if (flags.length === 0) {
+      flags.push({ type: "healthy", label: "健康现金牛", cls: "b-green" });
+      actions.push(`净利率 ${(netMargin*100).toFixed(1)}%、ACOS ${(acos*100).toFixed(1)}%、库存可售 ${dos.toFixed(0)} 天，各项指标健康；可逐步放量头部精准词预算以扩大绝对利润。`);
+    }
+
+    // 预估可挽回月度止损金额（保守口径）
+    let savable = 0;
+    if (isZeroConvAd) savable += adSpend * 0.85;
+    else if (acos > r.maxAcos) savable += Math.max(0, adSpend - item.ad_sales * r.maxAcos) * 0.65;
+    if (item.return_rate > r.maxRet) {
+      const excessRet = item.return_rate - r.maxRet;
+      savable += gmv * excessRet * 0.5;
+    }
+
+    return {
+      ...item,
+      gmv, netSales, refundRevLoss, effectiveCogs, firstMile, lastMile, commission,
+      returnHandling, storage, adSpend, netProfit, netMargin, grossMargin, breakevenAcos,
+      acos, tacos, cvr, dos, isZeroConvAd, flags, riskScore, actions, savable,
+      primaryAction: actions[0]
+    };
+  });
+
+  renderAll();
+}
+
+function fmtMoney(v, signed = false) {
+  const abs = Math.abs(v);
+  const str = "$" + abs.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  if (v < 0) return "-" + str;
+  if (signed && v > 0) return "+" + str;
+  return str;
+}
+
+function fmtPct(v) {
+  return (v * 100).toFixed(1) + "%";
+}
+
+function renderAll() {
+  renderKPIs();
+  renderCostBreakdown();
+  renderMarginCompare();
+  renderUrgentAlerts();
+  renderTable();
+}
+
+function renderKPIs() {
+  const totalGmv = computed.reduce((s, x) => s + x.gmv, 0);
+  const totalUnits = computed.reduce((s, x) => s + x.units_sold, 0);
+  const totalNetProfit = computed.reduce((s, x) => s + x.netProfit, 0);
+  const totalAdSpend = computed.reduce((s, x) => s + x.adSpend, 0);
+  const totalAdSales = computed.reduce((s, x) => s + x.ad_sales, 0);
+  const weightedGrossProfit = computed.reduce((s, x) => s + x.gmv * x.grossMargin, 0);
+
+  const avgNetMargin = totalGmv > 0 ? totalNetProfit / totalGmv : 0;
+  const avgGrossMargin = totalGmv > 0 ? weightedGrossProfit / totalGmv : 0;
+  const avgAcos = totalAdSales > 0 ? totalAdSpend / totalAdSales : 0;
+  const avgTacos = totalGmv > 0 ? totalAdSpend / totalGmv : 0;
+
+  const lossSkus = computed.filter(x => x.netProfit < 0);
+  const lossTotal = lossSkus.reduce((s, x) => s + x.netProfit, 0);
+  const alertSkus = computed.filter(x => !x.flags.some(f => f.type === "healthy"));
+  const totalSavable = computed.reduce((s, x) => s + x.savable, 0);
+
+  document.getElementById("datasetBadge").textContent = currentDatasetLabel;
+  document.getElementById("skuSummaryMeta").textContent = `共 ${computed.length} 个在售 SKU · 30天出单 ${totalUnits.toLocaleString()} 件`;
+
+  const kpis = [
+    {
+      label: "全店 30 天 GMV",
+      val: fmtMoney(totalGmv),
+      cls: "",
+      sub: `总出单 ${totalUnits.toLocaleString()} 件 · 客单价 $${(totalGmv / Math.max(1, totalUnits)).toFixed(1)}`
+    },
+    {
+      label: "穿透真实净利润",
+      val: fmtMoney(totalNetProfit, true),
+      cls: totalNetProfit >= 0 ? "pos" : "neg",
+      sub: `真实净利率 ${fmtPct(avgNetMargin)}（纸面毛利 ${fmtPct(avgGrossMargin)}）`
+    },
+    {
+      label: "站内 PPC 广告花费",
+      val: fmtMoney(totalAdSpend),
+      cls: avgAcos > getRules().maxAcos ? "warn" : "",
+      sub: `综合 ACOS ${fmtPct(avgAcos)} · TACOS ${fmtPct(avgTacos)}`
+    },
+    {
+      label: "触发风控熔断 SKU",
+      val: `${alertSkus.length} / ${computed.length}`,
+      cls: alertSkus.length > 0 ? "neg" : "pos",
+      sub: `净亏 ${lossSkus.length} · ACOS异常 ${computed.filter(x=>x.flags.some(f=>f.type==="acos")).length} · 断货 ${computed.filter(x=>x.flags.some(f=>f.type==="dos")).length}`
+    },
+    {
+      label: "伪爆款月度净失血",
+      val: fmtMoney(lossTotal),
+      cls: lossTotal < 0 ? "neg" : "pos",
+      sub: lossSkus.length > 0 ? `${lossSkus.length} 个亏损 SKU 正在吞噬全店利润` : "当前无净亏 SKU，结构健康"
+    },
+    {
+      label: "预计月度可止损增利",
+      val: fmtMoney(totalSavable, true),
+      cls: "pos",
+      sub: "按熔断处方否词降竞价与压降超标退货估算"
+    }
+  ];
+
+  document.getElementById("kpiGrid").innerHTML = kpis.map(k => `
+    <div class="kpi-card">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-val num ${k.cls}">${k.val}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>
+  `).join("");
+}
+
+function renderCostBreakdown() {
+  const totalGmv = Math.max(1, computed.reduce((s, x) => s + x.gmv, 0));
+  const items = [
+    { name: "采购成本 (有效COGS)", val: computed.reduce((s, x) => s + x.effectiveCogs, 0), color: "#3b82f6" },
+    { name: "头程 + 尾程物流运费", val: computed.reduce((s, x) => s + x.firstMile + x.lastMile, 0), color: "#0ea5e9" },
+    { name: "平台销售佣金", val: computed.reduce((s, x) => s + x.commission, 0), color: "#8b5cf6" },
+    { name: "站内 PPC 广告花费", val: computed.reduce((s, x) => s + x.adSpend, 0), color: "#f59e0b" },
+    { name: "退货退款与处理折损", val: computed.reduce((s, x) => s + x.refundRevLoss + x.returnHandling, 0), color: "#ef4444" },
+    { name: "海外仓/FBA 仓储费", val: computed.reduce((s, x) => s + x.storage, 0), color: "#64748b" },
+    { name: "穿透真实净利润", val: computed.reduce((s, x) => s + x.netProfit, 0), color: "#10b981" }
+  ];
+
+  document.getElementById("costStackBar").innerHTML = items.map(it => {
+    const pct = Math.max(0, (it.val / totalGmv) * 100);
+    return `<div class="stack-seg" style="width:${pct.toFixed(2)}%;background:${it.color}" title="${it.name}: ${fmtMoney(it.val)} (${pct.toFixed(1)}%)"></div>`;
+  }).join("");
+
+  document.getElementById("costList").innerHTML = items.map(it => `
+    <div class="cost-row">
+      <span><span class="dot" style="background:${it.color}"></span>${it.name}</span>
+      <span class="num" style="font-weight:700;color:${it.val < 0 ? '#dc2626' : '#0f172a'}">${fmtMoney(it.val)} (${fmtPct(it.val / totalGmv)})</span>
+    </div>
+  `).join("");
+}
+
+function renderMarginCompare() {
+  const sorted = [...computed].sort((a, b) => b.gmv - a.gmv);
+  // 坐标系范围 [-30%, +60%] => 0% 位于 33.3% 处
+  const minP = -0.35, maxP = 0.55;
+  const zeroPct = ((0 - minP) / (maxP - minP)) * 100;
+  const toPos = v => Math.max(0, Math.min(100, ((v - minP) / (maxP - minP)) * 100));
+
+  document.getElementById("marginCompareChart").innerHTML = sorted.map(x => {
+    const gStart = Math.min(zeroPct, toPos(x.grossMargin));
+    const gW = Math.abs(toPos(x.grossMargin) - zeroPct);
+    const nStart = Math.min(zeroPct, toPos(x.netMargin));
+    const nW = Math.abs(toPos(x.netMargin) - zeroPct);
+    const nColor = x.netMargin < 0 ? "#dc2626" : (x.netMargin < getRules().minMargin ? "#d97706" : "#059669");
+    return `
+      <div class="cmp-row" data-sku="${escHtml(x.sku)}" onclick="openDetail(this.dataset.sku)">
+        <div class="cmp-name" title="${escHtml(x.sku)} ${escHtml(x.product_name)}">${escHtml(x.sku)} · ${escHtml(x.product_name)}</div>
+        <div class="cmp-bars">
+          <div class="cmp-zero" style="left:${zeroPct.toFixed(1)}%"></div>
+          <div class="cmp-bar-gross" style="left:${gStart.toFixed(1)}%;width:${gW.toFixed(1)}%"></div>
+          <div class="cmp-bar-net" style="left:${nStart.toFixed(1)}%;width:${nW.toFixed(1)}%;background:${nColor}"></div>
+        </div>
+        <div class="cmp-nums num">
+          <div style="color:#64748b">毛 ${fmtPct(x.grossMargin)}</div>
+          <div style="font-weight:700;color:${nColor}">净 ${fmtPct(x.netMargin)}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderUrgentAlerts() {
+  const urgent = [...computed]
+    .filter(x => !x.flags.some(f => f.type === "healthy"))
+    .sort((a, b) => b.riskScore - a.riskScore)
+    .slice(0, 6);
+
+  document.getElementById("alertHeadline").textContent = urgent.length
+    ? `优先处置前 ${urgent.length} 个高风险 SKU（按失血与风险权重自动排序）`
+    : "全店 SKU 均符合当前风控阈值，无高危异常。";
+
+  if (!urgent.length) {
+    document.getElementById("urgentAlerts").innerHTML = `<div style="color:#059669;font-size:13px;font-weight:600">所有在售 SKU 净利、ACOS、退货与库存均处于安全区间。</div>`;
+    return;
+  }
+
+  document.getElementById("urgentAlerts").innerHTML = urgent.map(x => {
+    const cls = x.netProfit < 0 || x.isZeroConvAd ? "" : (x.flags.some(f => f.type === "ret") ? "purple" : "warn");
+    return `
+      <div class="alert-card ${cls}" data-sku="${escHtml(x.sku)}" onclick="openDetail(this.dataset.sku)">
+        <div class="alert-title">
+          <span>${escHtml(x.sku)} · ${escHtml(x.product_name)}</span>
+          <span class="num" style="color:${x.netProfit < 0 ? '#dc2626' : '#059669'}">${fmtMoney(x.netProfit, true)}</span>
+        </div>
+        <div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:4px">
+          ${x.flags.map(f => `<span class="badge ${f.cls}">${escHtml(f.label)}</span>`).join("")}
+        </div>
+        <div class="alert-body">${escHtml(x.primaryAction)}</div>
+        ${(x.flags.some(f => f.type === "acos") && x.top_wasted_term) ? `<div class="alert-term">建议排查/否定高耗废词：${escHtml(x.top_wasted_term)}</div>` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll("#filterBtns button").forEach(b => {
+    b.classList.toggle("active", b.dataset.filter === f);
+  });
+  renderTable();
+}
+
+function sortBy(key) {
+  if (currentSort.key === key) currentSort.dir *= -1;
+  else { currentSort.key = key; currentSort.dir = -1; }
+  renderTable();
+}
+
+function renderTable() {
+  const q = document.getElementById("searchInput").value.trim().toLowerCase();
+  let rows = computed.filter(x => {
+    if (currentFilter !== "all") {
+      if (currentFilter === "loss" && x.netProfit >= 0) return false;
+      if (currentFilter !== "loss" && !x.flags.some(f => f.type === currentFilter)) return false;
+    }
+    if (q) {
+      const hay = `${x.sku} ${x.product_name} ${x.category} ${x.top_wasted_term}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  rows.sort((a, b) => {
+    const va = a[currentSort.key], vb = b[currentSort.key];
+    if (typeof va === "string") return va.localeCompare(vb) * currentSort.dir;
+    return (va - vb) * currentSort.dir;
+  });
+
+  document.getElementById("skuTableBody").innerHTML = rows.map(x => `
+    <tr class="${x.netProfit < 0 || x.isZeroConvAd ? 'row-danger' : ''}" data-sku="${escHtml(x.sku)}" onclick="openDetail(this.dataset.sku)">
+      <td>
+        <strong>${escHtml(x.sku)}</strong>
+        <span class="sku-sub" title="${escHtml(x.product_name)}">${escHtml(x.product_name)}</span>
+      </td>
+      <td>${x.flags.map(f => `<span class="badge ${f.cls}">${escHtml(f.label)}</span>`).join(" ")}</td>
+      <td class="num">${fmtMoney(x.gmv)}</td>
+      <td class="num">${x.units_sold}</td>
+      <td class="num" style="color:#475569">${fmtPct(x.grossMargin)}</td>
+      <td class="num" style="font-weight:700;color:${x.netProfit < 0 ? '#dc2626' : '#059669'}">${fmtMoney(x.netProfit, true)}</td>
+      <td class="num" style="font-weight:700;color:${x.netMargin < 0 ? '#dc2626' : (x.netMargin < getRules().minMargin ? '#d97706' : '#059669')}">${fmtPct(x.netMargin)}</td>
+      <td class="num" style="font-weight:700;color:${(x.isZeroConvAd || x.acos > getRules().maxAcos) ? '#dc2626' : '#0f172a'}">${x.isZeroConvAd ? '∞ (0单)' : fmtPct(x.acos)}</td>
+      <td class="num">${fmtPct(x.tacos)}</td>
+      <td class="num" style="color:${x.return_rate > getRules().maxRet ? '#7c3aed' : '#0f172a'};font-weight:${x.return_rate > getRules().maxRet ? 700 : 400}">${fmtPct(x.return_rate)}</td>
+      <td class="num" style="color:${x.dos < getRules().minDos ? '#d97706' : '#0f172a'};font-weight:${x.dos < getRules().minDos ? 700 : 400}">${x.dos > 500 ? '>500天' : Math.round(x.dos) + ' 天'}</td>
+      <td style="max-width:260px;white-space:normal;font-size:11.5px;color:#334155">${escHtml(x.primaryAction)}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="12" style="text-align:center;padding:24px;color:#64748b">当前筛选条件下无匹配 SKU</td></tr>`;
+}
+
+function openDetail(sku) {
+  const x = computed.find(i => i.sku === sku);
+  if (!x) return;
+  document.getElementById("dTitle").textContent = `${x.sku} · ${x.product_name}`;
+  document.getElementById("dSub").textContent = `${x.marketplace} · ${x.category} · 售价 $${x.selling_price.toFixed(2)} · 统计周期 ${x.period_days} 天`;
+
+  const metrics = [
+    { k: "穿透真实净利润", v: fmtMoney(x.netProfit, true), c: x.netProfit < 0 ? "#dc2626" : "#059669" },
+    { k: "纸面毛利 → 真实净利", v: `${fmtPct(x.grossMargin)} → ${fmtPct(x.netMargin)}`, c: x.netMargin < 0 ? "#dc2626" : "#0f172a" },
+    { k: "当前 ACOS / 盈亏平衡线", v: `${x.isZeroConvAd ? '∞' : fmtPct(x.acos)} / ${fmtPct(x.breakevenAcos)}`, c: x.acos > x.breakevenAcos ? "#dc2626" : "#059669" },
+    { k: "库存 / 预计可售天数", v: `${x.inventory_qty}件 / ${Math.round(x.dos)}天`, c: x.dos < getRules().minDos ? "#d97706" : "#0f172a" }
+  ];
+  document.getElementById("dMetrics").innerHTML = metrics.map(m => `
+    <div class="detail-box"><small>${m.k}</small><strong class="num" style="color:${m.c}">${m.v}</strong></div>
+  `).join("");
+
+  const rows = [
+    ["30天总 GMV", x.gmv],
+    ["退货直接退款冲减", -x.refundRevLoss],
+    ["有效采购成本 (COGS)", -x.effectiveCogs],
+    ["头程海运/空运", -x.firstMile],
+    ["尾程 FBA / 海外仓卡派", -x.lastMile],
+    ["平台佣金 (" + Math.round(x.commission_rate*100) + "%)", -x.commission],
+    ["退货处理/弃置费", -x.returnHandling],
+    ["月度仓储费", -x.storage],
+    ["站内 PPC 广告花费", -x.adSpend],
+    ["最终穿透真实净利润", x.netProfit]
+  ];
+  document.getElementById("dBreakdown").innerHTML = rows.map(([name, val]) => `
+    <div class="cost-row">
+      <span>${name}</span>
+      <span class="num" style="font-weight:700;color:${val < 0 ? '#dc2626' : '#059669'}">${fmtMoney(val, true)}</span>
+    </div>
+  `).join("");
+
+  const extra = [];
+  if (x.top_wasted_term) extra.push(`重点核查搜索词报告：高耗低效词「${x.top_wasted_term}」，结合近 14 天点击与加购数据决定精准否定或剥离测试。`);
+  extra.push(`按当前风控阈值保守测算，执行优化后该 SKU 预计可释放月度现金利润约 ${fmtMoney(x.savable, true)}。`);
+  document.getElementById("dActions").innerHTML = [...x.actions, ...extra].map(a => `<li>${escHtml(a)}</li>`).join("");
+
+  document.getElementById("detailModal").classList.add("open");
+}
+
+function openFormulaModal() {
+  document.getElementById("formulaModal").classList.add("open");
+}
+
+function openDailyReport() {
+  const r = getRules();
+  const totalGmv = computed.reduce((s, x) => s + x.gmv, 0);
+  const totalNet = computed.reduce((s, x) => s + x.netProfit, 0);
+  const totalAd = computed.reduce((s, x) => s + x.adSpend, 0);
+  const totalAdSales = computed.reduce((s, x) => s + x.ad_sales, 0);
+  const totalSavable = computed.reduce((s, x) => s + x.savable, 0);
+  const lossList = computed.filter(x => x.netProfit < 0).sort((a, b) => a.netProfit - b.netProfit);
+  const zeroAdList = computed.filter(x => x.isZeroConvAd);
+  const dosList = computed.filter(x => x.dos < r.minDos).sort((a, b) => a.dos - b.dos);
+  const retList = computed.filter(x => x.return_rate > r.maxRet).sort((a, b) => b.return_rate - a.return_rate);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const lines = [
+    `【跨境运营风控预警日报 | ${today}】`,
+    `数据源：${currentDatasetLabel}`,
+    `风控口径：净利底线 ${Math.round(r.minMargin*100)}% | ACOS熔断 ${Math.round(r.maxAcos*100)}% | 断货线 ${r.minDos}天 | 退货红线 ${Math.round(r.maxRet*100)}%`,
+    `----------------------------------------`,
+    `一、全店穿透大盘`,
+    `- 30天 GMV：${fmtMoney(totalGmv)}`,
+    `- 穿透真实净利润：${fmtMoney(totalNet, true)}（净利率 ${fmtPct(totalNet / Math.max(1, totalGmv))}）`,
+    `- PPC 广告花费：${fmtMoney(totalAd)}（综合 ACOS ${fmtPct(totalAd / Math.max(1, totalAdSales))} / TACOS ${fmtPct(totalAd / Math.max(1, totalGmv))}）`,
+    `- 预计执行止损处方可挽回月利润：${fmtMoney(totalSavable, true)}`,
+    ``,
+    `二、红色熔断：伪爆款净亏 SKU（${lossList.length} 个）`,
+    ...(lossList.length ? lossList.map(x => `  * ${x.sku} (${x.product_name})：GMV ${fmtMoney(x.gmv)}，纸面毛利 ${fmtPct(x.grossMargin)} -> 真实净亏 ${fmtMoney(x.netProfit)} (${fmtPct(x.netMargin)})｜ACOS ${x.isZeroConvAd ? '∞(0单)' : fmtPct(x.acos)}｜退货 ${fmtPct(x.return_rate)}｜优先否词：${x.top_wasted_term}`) : ["  * 无"]),
+    ``,
+    `三、广告零转化空耗黑洞（${zeroAdList.length} 个）`,
+    ...(zeroAdList.length ? zeroAdList.map(x => `  * ${x.sku} (${x.product_name})：已消耗 ${fmtMoney(x.adSpend)} / ${x.ad_clicks} 点击 / 0 出单 -> 立刻暂停并否定「${x.top_wasted_term}」`) : ["  * 无"]),
+    ``,
+    `四、库存断货倒计时告警（< ${r.minDos} 天，共 ${dosList.length} 个）`,
+    ...(dosList.length ? dosList.map(x => `  * ${x.sku} (${x.product_name})：剩余 ${x.inventory_qty} 件，仅够售 ${x.dos.toFixed(1)} 天 -> 立刻跟进在途补货/提价控流速`) : ["  * 无"]),
+    ``,
+    `五、退货质量红线排查（> ${Math.round(r.maxRet*100)}%，共 ${retList.length} 个）`,
+    ...(retList.length ? retList.map(x => `  * ${x.sku} (${x.product_name})：退货率 ${fmtPct(x.return_rate)}，30天退货直接折损约 ${fmtMoney(x.refundRevLoss + x.returnHandling)} -> 复盘1-3星差评与包装`) : ["  * 无"])
+  ];
+
+  document.getElementById("reportText").value = lines.join("\n");
+  document.getElementById("reportModal").classList.add("open");
+}
+
+function copyReport() {
+  const el = document.getElementById("reportText");
+  el.select();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(el.value).then(() => showToast("日报已复制，可直接粘贴到飞书/企微群"));
+  } else {
+    document.execCommand("copy");
+    showToast("日报已复制");
+  }
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+function loadPreset(key) {
+  const safeKey = PRESETS[key] ? key : "amazon3c";
+  const p = PRESETS[safeKey];
+  activePresetKey = safeKey;
+  currentDatasetLabel = p.label;
+  document.getElementById("btnPreset3C").classList.toggle("active", safeKey === "amazon3c");
+  document.getElementById("btnPresetFur").classList.toggle("active", safeKey === "nankang");
+  document.getElementById("rngMinMargin").value = 5;
+  document.getElementById("rngMaxAcos").value = 35;
+  document.getElementById("rngMaxRet").value = 10;
+  document.getElementById("rngMinDos").value = p.defaultDos;
+  document.getElementById("rngResale").value = p.defaultResale;
+  rawRows = parseCSV(p.csv);
+  computeAll();
+  showToast("已切换数据集：" + p.label);
+}
+
+function resetRules() {
+  const p = PRESETS[activePresetKey] || PRESETS.amazon3c;
+  document.getElementById("rngMinMargin").value = 5;
+  document.getElementById("rngMaxAcos").value = 35;
+  document.getElementById("rngMaxRet").value = 10;
+  document.getElementById("rngMinDos").value = p.defaultDos;
+  document.getElementById("rngResale").value = p.defaultResale;
+  computeAll();
+  showToast("已恢复当前数据集默认风控阈值");
+}
+
+function onRuleChange() {
+  computeAll();
+}
+
+function handleFileUpload(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  readUploadedFile(file);
+  ev.target.value = "";
+}
+
+function readUploadedFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const parsed = parseCSV(e.target.result);
+    if (!parsed.length) {
+      showToast("CSV 解析失败，请使用标准模板列名");
+      return;
+    }
+    rawRows = parsed;
+    currentDatasetLabel = `自定义导入：${file.name} (${parsed.length} SKU)`;
+    document.getElementById("btnPreset3C").classList.remove("active");
+    document.getElementById("btnPresetFur").classList.remove("active");
+    computeAll();
+    showToast(`成功导入 ${file.name}，共解析 ${parsed.length} 个 SKU`);
+  };
+  reader.readAsText(file, "UTF-8");
+}
+
+function downloadTemplateCSV() {
+  const blob = new Blob(["\uFEFF" + PRESETS.amazon3c.csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ecom_sku_risk_template.csv";
+  a.click();
+}
+
+function exportDiagnosisCSV() {
+  const header = ["SKU","品名","状态标签","30天GMV","销量","前端毛利率%","真实净利润","真实净利率%","ACOS%","TACOS%","退货率%","可售天数","预估可止损USD","首要建议"];
+  const lines = [header.join(",")];
+  computed.forEach(x => {
+    const row = [
+      x.sku,
+      `"${x.product_name.replace(/"/g,'""')}"`,
+      `"${x.flags.map(f=>f.label).join(' / ')}"`,
+      x.gmv.toFixed(2),
+      x.units_sold,
+      (x.grossMargin*100).toFixed(1),
+      x.netProfit.toFixed(2),
+      (x.netMargin*100).toFixed(1),
+      x.isZeroConvAd ? "INF" : (x.acos*100).toFixed(1),
+      (x.tacos*100).toFixed(1),
+      (x.return_rate*100).toFixed(1),
+      x.dos.toFixed(1),
+      x.savable.toFixed(2),
+      `"${x.primaryAction.replace(/"/g,'""')}"`
+    ];
+    lines.push(row.join(","));
+  });
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `sku_risk_diagnosis_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast("已导出全量风控诊断表 CSV");
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+// Drag & drop support
+const dz = document.getElementById("dropZone");
+dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("dragover"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+dz.addEventListener("drop", e => {
+  e.preventDefault(); dz.classList.remove("dragover");
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) readUploadedFile(e.dataTransfer.files[0]);
+});
+
+// Keyboard shortcut: Escape closes open modals
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+  }
+});
+
+// Init (supports ?preset=nankang or ?preset=amazon3c)
+const urlPreset = new URLSearchParams(window.location.search).get("preset");
+loadPreset(urlPreset === "nankang" ? "nankang" : "amazon3c");
+</script>
+</body>
+</html>
